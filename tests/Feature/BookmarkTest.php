@@ -3,6 +3,7 @@
 use App\Models\Bookmark;
 use App\Models\User;
 use App\Services\PublicAddressResolver;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia;
 
@@ -268,4 +269,57 @@ it('still follows a redirect to another public page', function () {
         ->assertSessionHasNoErrors();
 
     expect($user->bookmarks()->sole()->title)->toBe('Moved here');
+});
+
+it('does not fetch ports other than the web ones, on any hop', function () {
+    Http::fake([
+        'public.example.com/*' => Http::response('', 302, ['Location' => 'http://other.example.com:8080/']),
+        '*' => Http::response('<html><head><title>Internal admin</title></head></html>'),
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('bookmarks.store'), ['url' => 'http://public.example.com:6379/']);
+    Http::assertNothingSent();
+
+    $this->actingAs($user)->post(route('bookmarks.store'), ['url' => 'https://public.example.com/go']);
+    Http::assertSentCount(1);
+});
+
+it('stops following redirects after three', function () {
+    Http::fake(['*' => Http::response('', 302, ['Location' => '/again'])]);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('bookmarks.store'), ['url' => 'https://loop.example.com/']);
+
+    Http::assertSentCount(4);
+});
+
+it('keeps the title of a page that is cut off at the size limit', function () {
+    $written = 0;
+
+    Http::fake(function ($request, array $options) use (&$written) {
+        $options['on_headers'](new Response(200));
+        $written = $options['sink']->write('<title>Big page</title>'.str_repeat('a', 3 * 1024 * 1024));
+
+        throw new RuntimeException('curl: failed writing body');
+    });
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('bookmarks.store'), ['url' => 'https://big.example.com/']);
+
+    expect($written)->toBe(2 * 1024 * 1024)
+        ->and($user->bookmarks()->sole()->title)->toBe('Big page');
+});
+
+it('fetches an internationalised domain by its ASCII name', function () {
+    Http::fake(['*' => Http::response('<title>Umlaut</title>')]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('bookmarks.store'), ['url' => 'https://münchen.example/']);
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://xn--mnchen-3ya.example/');
+    expect($user->bookmarks()->sole()->title)->toBe('Umlaut');
 });
