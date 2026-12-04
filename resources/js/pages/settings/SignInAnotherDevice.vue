@@ -194,8 +194,7 @@ async function answer(action: 'approve' | 'deny'): Promise<void> {
                         <span
                             class="font-mono font-semibold text-foreground"
                             data-testid="qr-short-code"
-                            >{{ shortCode }}</span
-                        >.
+                            >{{ shortCode }}</span>.
                     </p>
                     <p class="text-xs text-muted-foreground">
                         Expires in {{ countdown.format() }}

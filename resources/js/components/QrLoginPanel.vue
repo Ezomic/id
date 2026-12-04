@@ -117,8 +117,7 @@ onMounted(issue);
                 <span
                     class="font-mono font-semibold text-foreground"
                     data-testid="qr-short-code"
-                    >{{ shortCode }}</span
-                >.
+                    >{{ shortCode }}</span>.
             </p>
 
             <p class="text-xs text-muted-foreground" aria-live="off">
