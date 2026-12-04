@@ -110,8 +110,9 @@ function submitApproval(): void {
                 <h2 class="text-lg font-semibold">Is this you signing in?</h2>
                 <p class="text-sm text-muted-foreground">
                     Approving signs the device below in as
-                    <span class="font-medium text-foreground">{{ email }}</span
-                    >, with access to every app you can reach.
+                    <span class="font-medium text-foreground">{{
+                        email
+                    }}</span>, with access to every app you can reach.
                 </p>
             </div>
 
@@ -233,8 +234,8 @@ function submitApproval(): void {
                 </p>
                 <p v-if="email" class="text-sm">
                     This signs this device in as
-                    <span class="font-medium">{{ email }}</span
-                    >. If that is not your account, stop here.
+                    <span class="font-medium">{{ email }}</span>. If that is not
+                    your account, stop here.
                 </p>
             </div>
             <Form

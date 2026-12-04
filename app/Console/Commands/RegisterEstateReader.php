@@ -15,8 +15,7 @@ class RegisterEstateReader extends Command
 
     public function handle(CreateEstateReader $createEstateReader): int
     {
-        $name = $this->argument('name');
-        $client = $createEstateReader->handle(is_string($name) ? $name : '');
+        $client = $createEstateReader->handle((string) $this->argument('name'));
         $id = $client->getKey();
 
         $this->info("Registered estate reader [{$client->name}] with the estate:read scope.");

@@ -79,8 +79,8 @@ const user = computed(() => page.props.auth.user);
                 >
                     <p>
                         Waiting for confirmation at
-                        <span class="font-medium">{{ pendingEmail }}</span
-                        >. Your current address stays in control of the account
+                        <span class="font-medium">{{ pendingEmail }}</span>.
+                        Your current address stays in control of the account
                         until then.
                     </p>
                     <Link

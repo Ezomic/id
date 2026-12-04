@@ -27,12 +27,10 @@ class IssueRecoveryCodes extends Command
      */
     public function handle(GenerateRecoveryCodes $generate): int
     {
-        $email = $this->argument('email');
-        $email = is_string($email) ? $email : '';
-        $user = User::where('email', $email)->first();
+        $user = User::where('email', $this->argument('email'))->first();
 
         if ($user === null) {
-            $this->error("No account with email [{$email}].");
+            $this->error('No account with email ['.$this->argument('email').'].');
 
             return self::FAILURE;
         }
