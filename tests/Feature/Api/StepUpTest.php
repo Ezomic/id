@@ -285,7 +285,7 @@ it('checks the application scope allowlist before it asks for a step-up', functi
     $application->forceFill(['allowed_scopes' => ['identity']])->save();
     $this->actingAs(User::factory()->create());
 
-    $this->get(stepUpRequest($client, ['max_age' => 60])['url'])->assertForbidden();
+    $this->get(stepUpRequest($client, ['max_age' => 60], 'openid estate')['url'])->assertForbidden();
 });
 
 it('only answers an invalid step-up request to a redirect uri the client registered', function () {

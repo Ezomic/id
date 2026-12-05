@@ -169,9 +169,16 @@ class Application extends Model
         return $this->allowed_scopes !== null;
     }
 
+    /**
+     * `openid` grants no data of its own: it only asks for an ID token, and a
+     * step-up via max_age needs it. The admin form cannot list it, so refusing
+     * it would break every sign-in of an app the moment it is scoped.
+     */
     public function allowsScope(string $scope): bool
     {
-        return ! $this->scopesAreEnforced() || in_array($scope, $this->allowed_scopes ?? [], true);
+        return $scope === 'openid'
+            || ! $this->scopesAreEnforced()
+            || in_array($scope, $this->allowed_scopes ?? [], true);
     }
 
     /**
