@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AttachIdToken;
+use App\Http\Middleware\EnforceApplicationAccess;
 use App\Http\Middleware\EnforceApplicationScopes;
 use App\Http\Middleware\EnforceMaxAge;
 use App\Http\Middleware\RecordAuthorizedClient;
@@ -20,7 +21,7 @@ return [
 
     'guard' => 'web',
 
-    'middleware' => [RecordAuthorizedClient::class, EnforceApplicationScopes::class, EnforceMaxAge::class, AttachIdToken::class],
+    'middleware' => [RecordAuthorizedClient::class, EnforceApplicationAccess::class, EnforceApplicationScopes::class, EnforceMaxAge::class, AttachIdToken::class],
 
     /*
     |--------------------------------------------------------------------------

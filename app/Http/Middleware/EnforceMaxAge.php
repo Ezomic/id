@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Models\OAuthClient;
+use App\Services\AuthorizeErrorResponse;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
-use Laravel\Passport\ClientRepository;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnforceMaxAge
@@ -23,7 +22,7 @@ class EnforceMaxAge
 
     public const ATTRIBUTE = 'oidc.auth_time';
 
-    public function __construct(private readonly ClientRepository $clients) {}
+    public function __construct(private readonly AuthorizeErrorResponse $errors) {}
 
     /**
      * OIDC `max_age` for the authorize endpoint: the app asks that the user
@@ -119,40 +118,8 @@ class EnforceMaxAge
         return redirect()->route('reauthenticate.show');
     }
 
-    /**
-     * Errors go back to the app only when both the client and the redirect URI
-     * are ones ID registered. Otherwise this would be an open redirect for
-     * anyone who can type a query string, so those get a plain 400.
-     */
     private function reject(Request $request, string $error, string $description): Response
     {
-        $redirectUri = $this->registeredRedirectUri($request);
-
-        abort_if($redirectUri === null, Response::HTTP_BAD_REQUEST, $description);
-
-        $query = ['error' => $error, 'error_description' => $description];
-        $state = $request->query('state');
-
-        if (is_string($state) && $state !== '') {
-            $query['state'] = $state;
-        }
-
-        return redirect()->away($redirectUri.(str_contains($redirectUri, '?') ? '&' : '?').http_build_query($query));
-    }
-
-    private function registeredRedirectUri(Request $request): ?string
-    {
-        $clientId = $request->query('client_id');
-        $redirectUri = $request->query('redirect_uri');
-
-        if (! is_string($clientId) || $clientId === '' || ! is_string($redirectUri) || $redirectUri === '') {
-            return null;
-        }
-
-        $client = $this->clients->findActive($clientId);
-
-        return $client instanceof OAuthClient && in_array($redirectUri, $client->redirect_uris, true)
-            ? $redirectUri
-            : null;
+        return $this->errors->for($request, $error, $description, Response::HTTP_BAD_REQUEST);
     }
 }
