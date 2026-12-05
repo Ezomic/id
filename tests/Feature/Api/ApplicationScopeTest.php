@@ -129,3 +129,21 @@ it('knows the difference between unscoped and empty-scoped', function () {
         ->and($locked->allowsScope('estate'))->toBeFalse()
         ->and($locked->grantsScope('estate', 'estate'))->toBeFalse();
 });
+
+it('lets a scoped application ask for an id token', function () {
+    [$application, $client] = scopedApp(['identity']);
+    $user = User::factory()->create();
+
+    $token = tokenWithScope($application, $client, $user, 'openid identity');
+
+    test()->withToken($token)->getJson('/api/userinfo')
+        ->assertOk()
+        ->assertJsonPath('sub', (string) $user->id);
+});
+
+it('allows openid even under an empty allowlist', function () {
+    $locked = Application::create(['name' => 'B', 'slug' => 'b', 'allowed_scopes' => [], 'active' => true]);
+
+    expect($locked->allowsScope('openid'))->toBeTrue()
+        ->and($locked->allowsScope('identity'))->toBeFalse();
+});
