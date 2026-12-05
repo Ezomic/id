@@ -249,3 +249,20 @@ it('does not start remembering a browser that signed in without it', function ()
         ->assertRedirect()
         ->assertCookieMissing(recallerName());
 });
+
+it('marks the session and remember-me cookies secure even on a plain http request', function () {
+    $user = User::factory()->create();
+    sessionExpires();
+    $user->forceFill([
+        'login_code_hash' => Hash::make('123456'),
+        'login_code_expires_at' => now()->addMinutes(10),
+    ])->save();
+
+    $url = preg_replace('#^https://#', 'http://', route('login.code.verify'));
+    $response = test()->post((string) $url, ['email' => $user->email, 'code' => '123456']);
+
+    expect($response->getCookie(recallerName())?->isSecure())->toBeTrue()
+        ->and($response->getCookie(config('session.cookie'))?->isSecure())->toBeTrue();
+
+    app('cookie')->flushQueuedCookies();
+});
