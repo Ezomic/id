@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Form, Head, Link, router } from '@inertiajs/vue3';
+import { TriangleAlert } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { redeemQrLogin, useQrPolling } from '@/composables/useQrLogin';
@@ -29,6 +31,7 @@ const props = defineProps<{
     options?: number[];
     number?: number | null;
     email?: string | null;
+    otherNetwork?: boolean;
 }>();
 
 defineOptions({
@@ -116,13 +119,32 @@ function submitApproval(): void {
                 </p>
             </div>
 
+            <Alert
+                v-if="otherNetwork"
+                variant="destructive"
+                class="border-destructive/50 bg-destructive/10"
+                data-testid="qr-other-network"
+            >
+                <TriangleAlert class="size-4" />
+                <AlertTitle>This device is on a different network</AlertTitle>
+                <AlertDescription>
+                    The device asking to sign in is not on the same network as
+                    this one. If someone sent you this code or link, or asked
+                    you to scan it or read out a number, decline: approving
+                    signs them in as you.
+                </AlertDescription>
+            </Alert>
+
             <dl
                 class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border border-border p-4 text-sm"
             >
                 <dt class="text-muted-foreground">Device</dt>
                 <dd class="font-medium">{{ request.device }}</dd>
                 <dt class="text-muted-foreground">Network</dt>
-                <dd class="font-medium break-all">
+                <dd
+                    class="font-medium break-all"
+                    :class="{ 'text-destructive': otherNetwork }"
+                >
                     {{ request.network ?? 'Unknown' }}
                 </dd>
                 <dt class="text-muted-foreground">Address</dt>

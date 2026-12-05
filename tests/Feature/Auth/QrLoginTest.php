@@ -893,3 +893,27 @@ describe('the admin switch', function () {
             ->assertSessionHasErrors('qr_login_enabled');
     });
 });
+
+it('warns the approver when the requesting device is on another network', function () {
+    $user = User::factory()->create();
+    [$data] = qrPcStarts();
+
+    qrBrowser($user);
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+        ->get(route('qr.show', $data['short_code']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('mode', 'approve')
+            ->where('otherNetwork', true));
+});
+
+it('does not warn the approver when both devices are on the same network', function () {
+    $user = User::factory()->create();
+    [$data] = qrPcStarts();
+
+    qrBrowser($user);
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.42'])
+        ->get(route('qr.show', $data['short_code']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('mode', 'approve')
+            ->where('otherNetwork', false));
+});
