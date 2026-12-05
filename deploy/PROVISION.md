@@ -19,6 +19,9 @@ and set at least:
 - `DB_CONNECTION=sqlite` and
   `DB_DATABASE=/home/id/shared/database/database.sqlite`, in place of the
   MySQL settings `.env.example` ships. id uses no MySQL anywhere.
+- No `SESSION_SECURE_COOKIE`, or `true`. The session, remember-me and
+  `sso_browser` cookies are then only ever sent over HTTPS; `false` would let
+  the first plain `http://` request carry them before nginx redirects.
 - A working `MAIL_*` mailer. Sign-in codes are emailed, so without one only
   passkeys and recovery codes work.
 
