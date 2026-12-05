@@ -112,10 +112,15 @@ class QrApprovalController extends Controller
             return redirect()->route('reauthenticate.show');
         }
 
+        // The number match only proves the approver can see the requester's
+        // screen, which a phisher relays. A request from another network is
+        // the one signal left, so it must not read like a detail.
         return $this->render('approve', $request, $qrLogin, [
             'credential' => $credential,
             'options' => $qrLogin->numberOptions(),
             'email' => $user->email,
+            'otherNetwork' => $qrLogin->requester_network === null
+                || $qrLogin->requester_network !== $this->fingerprints->networkFor($request->ip()),
         ]);
     }
 
@@ -177,6 +182,7 @@ class QrApprovalController extends Controller
             'options' => [],
             'number' => null,
             'email' => null,
+            'otherNetwork' => false,
             ...$props,
         ]);
     }
