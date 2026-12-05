@@ -111,7 +111,7 @@ Route::middleware(['auth'])->group(function () {
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('users', [UserController::class, 'index'])->name('users.index');
-    Route::post('users', [UserController::class, 'store'])->name('users.store');
+    Route::post('users', [UserController::class, 'store'])->middleware('reauth')->name('users.store');
     Route::post('users/{user}/invite', [UserController::class, 'invite'])->name('users.invite');
     Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
     Route::put('users/{user}/access', [UserController::class, 'updateAccess'])->name('users.access.update');
