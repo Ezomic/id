@@ -8,6 +8,7 @@ use App\Actions\Access\RevokeClientTokens;
 use App\Actions\Access\RevokeTokensForLostAccess;
 use App\Models\AccessAudit;
 use App\Models\Application;
+use App\Models\OAuthClient;
 use App\Models\User;
 
 class UpdateApplication
@@ -44,10 +45,8 @@ class UpdateApplication
             ])->save();
         }
 
-        if (isset($data['redirect_uri']) && $application->oauthClient) {
-            $application->oauthClient->forceFill([
-                'redirect_uris' => [$data['redirect_uri']],
-            ])->save();
+        if (is_string($data['redirect_uri'] ?? null) && $application->oauthClient) {
+            $this->replacePrimaryRedirectUri($application->oauthClient, $data['redirect_uri']);
         }
 
         if ($wasActive !== $isActive) {
@@ -57,6 +56,25 @@ class UpdateApplication
         if (array_key_exists('users', $data)) {
             $this->syncUsers($application, array_values(array_map(fn (mixed $v): int => is_numeric($v) ? (int) $v : 0, is_array($data['users'] ?? null) ? $data['users'] : [])));
         }
+    }
+
+    /**
+     * The form only shows the first redirect URI, but a client can have more
+     * (Zero serves two hosts). Replacing the whole list would cut off the others.
+     */
+    private function replacePrimaryRedirectUri(OAuthClient $client, string $redirectUri): void
+    {
+        $uris = $client->redirect_uris;
+
+        if (($uris[0] ?? null) === $redirectUri) {
+            return;
+        }
+
+        $uris[0] = $redirectUri;
+
+        $client->forceFill([
+            'redirect_uris' => array_values(array_unique($uris)),
+        ])->save();
     }
 
     /**
