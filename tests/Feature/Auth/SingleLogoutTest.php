@@ -455,3 +455,14 @@ it('forgets the browser\'s SSO session when it signs out', function () {
 
     $this->post(route('logout'))->assertCookieExpired(SsoSessionId::COOKIE);
 });
+
+it('carries the browser SSO id into a session remember-me restores', function () {
+    $user = User::factory()->create();
+    rememberedBrowser($user);
+    $this->withCookie(SsoSessionId::COOKIE, $user->id.'|remembered-browser');
+    sessionIdlesOut();
+
+    $this->get(route('sessions.edit'))
+        ->assertOk()
+        ->assertSessionHas('sso_session_id', 'remembered-browser');
+});
