@@ -27,8 +27,8 @@ class PropagateLogout
      * Scoped to this browser, across its remember-me restores, so signing out
      * on a laptop does not end the same user's sessions on their phone. The
      * browser's SSO session ends with it. Signing out of ID fires
-     * CurrentDeviceLogout; account deletion and Passport's prompt=login still
-     * fire Logout. Each fires one or the other, never both.
+     * CurrentDeviceLogout; account deletion still fires Logout. Each fires one
+     * or the other, never both.
      */
     public function handle(Logout|CurrentDeviceLogout $event): void
     {

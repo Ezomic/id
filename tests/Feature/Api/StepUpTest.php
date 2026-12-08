@@ -419,6 +419,33 @@ it('never issues a code from prompt=login plus max_age without a fresh credentia
     expect((string) $response->headers->get('Location'))->not->toContain('code=');
 });
 
+it('refuses prompt=login without signing the user out anywhere', function (array $extra) {
+    [$application, $client] = stepUpApp();
+    $user = User::factory()->create(['remember_token' => 'remembered-elsewhere']);
+    $user->applications()->attach($application);
+    $this->actingAs($user);
+
+    $response = $this->get(stepUpRequest($client, ['prompt' => 'login', ...$extra])['url']);
+
+    expect(locationQuery($response))->toMatchArray(['error' => 'invalid_request', 'state' => 'st-123'])
+        ->and($user->fresh()->remember_token)->toBe('remembered-elsewhere')
+        ->and(LogoutNotification::count())->toBe(0);
+    $this->assertAuthenticatedAs($user);
+})->with([
+    'alone' => [[]],
+    'with consent' => [['prompt' => 'login consent']],
+    'with max_age' => [['max_age' => 60]],
+]);
+
+it('refuses prompt=login with a plain error when the redirect uri is not registered', function () {
+    [, $client] = stepUpApp();
+    $this->actingAs(User::factory()->create());
+
+    $this->get(stepUpRequest($client, ['prompt' => 'login', 'redirect_uri' => 'https://evil.test/cb'])['url'])
+        ->assertBadRequest();
+    $this->assertAuthenticated();
+});
+
 it('leaves a guest to the login flow and comes back to the check afterwards', function () {
     [, $client] = stepUpApp();
 
