@@ -83,3 +83,47 @@ it('updates an application and syncs who can access it', function () {
         ->and($app->redirectUri())->toBe('https://billr.test/auth/callback-v2')
         ->and($member->canAccess($app))->toBeTrue();
 });
+
+it('keeps the other redirect URIs when an application is saved', function () {
+    $admin = User::factory()->admin()->create();
+
+    $app = app(CreateApplication::class)->handle([
+        'name' => 'Zero',
+        'slug' => 'zero',
+        'redirect_uri' => 'https://mail.zero.test/auth/sso/callback',
+    ])['application'];
+
+    $app->oauthClient->forceFill(['redirect_uris' => [
+        'https://mail.zero.test/auth/sso/callback',
+        'https://zero.test/auth/sso/callback',
+    ]])->save();
+
+    $payload = [
+        'name' => 'Zero',
+        'slug' => 'zero',
+        'description' => 'Mail',
+        'redirect_uri' => 'https://mail.zero.test/auth/sso/callback',
+        'active' => true,
+    ];
+
+    $this->actingAs($admin)
+        ->put(route('admin.applications.update', $app), $payload)
+        ->assertSessionHasNoErrors();
+
+    expect($app->fresh()->oauthClient->redirect_uris)->toBe([
+        'https://mail.zero.test/auth/sso/callback',
+        'https://zero.test/auth/sso/callback',
+    ]);
+
+    $this->actingAs($admin)
+        ->put(route('admin.applications.update', $app), [
+            ...$payload,
+            'redirect_uri' => 'https://mail.zero.test/auth/sso/callback-v2',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($app->fresh()->oauthClient->redirect_uris)->toBe([
+        'https://mail.zero.test/auth/sso/callback-v2',
+        'https://zero.test/auth/sso/callback',
+    ]);
+});
