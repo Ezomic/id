@@ -41,6 +41,14 @@ class EnforceMaxAge
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Passport's prompt=login logs the user out of ID before anything else,
+        // which reaches every app and every remembered browser. Client ids and
+        // redirect URIs are public, so any site could send a user here with it.
+        // Passport ignores every other value next to none, so that still passes.
+        if ($request->routeIs('passport.authorizations.authorize') && $this->prompts($request, 'login') && ! $this->prompts($request, 'none')) {
+            return $this->reject($request, 'invalid_request', 'prompt=login is not supported. Use max_age to ask for a recent sign-in.');
+        }
+
         if (! $request->routeIs('passport.authorizations.authorize') || ! $request->query->has('max_age')) {
             return $next($request);
         }
