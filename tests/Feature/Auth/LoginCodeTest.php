@@ -46,6 +46,41 @@ it('logs in with a valid code', function () {
     expect($user->fresh()->login_code_hash)->toBeNull();
 });
 
+it('verifies the email of an account that signs in with a code', function () {
+    $user = User::factory()->unverified()->create([
+        'login_code_hash' => Hash::make('123456'),
+        'login_code_expires_at' => now()->addMinutes(10),
+    ]);
+
+    $this->post(route('login.code.verify'), ['email' => $user->email, 'code' => '123456']);
+
+    expect($user->fresh()->email_verified_at)->not->toBeNull();
+});
+
+it('does not verify the email on a wrong code', function () {
+    $user = User::factory()->unverified()->create([
+        'login_code_hash' => Hash::make('123456'),
+        'login_code_expires_at' => now()->addMinutes(10),
+    ]);
+
+    $this->post(route('login.code.verify'), ['email' => $user->email, 'code' => '654321']);
+
+    expect($user->fresh()->email_verified_at)->toBeNull();
+});
+
+it('keeps the original verification time on a later code sign-in', function () {
+    $verifiedAt = now()->subYear()->startOfSecond();
+    $user = User::factory()->create([
+        'email_verified_at' => $verifiedAt,
+        'login_code_hash' => Hash::make('123456'),
+        'login_code_expires_at' => now()->addMinutes(10),
+    ]);
+
+    $this->post(route('login.code.verify'), ['email' => $user->email, 'code' => '123456']);
+
+    expect($user->fresh()->email_verified_at->equalTo($verifiedAt))->toBeTrue();
+});
+
 it('rejects an invalid code', function () {
     $user = User::factory()->create([
         'login_code_hash' => Hash::make('123456'),

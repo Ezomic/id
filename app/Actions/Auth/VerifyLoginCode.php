@@ -31,8 +31,20 @@ class VerifyLoginCode
         }
 
         $this->clearCode($user);
+        $this->markEmailVerified($user);
 
         return true;
+    }
+
+    /**
+     * The code was mailed to this address, so entering it proves the inbox.
+     * Apps on id-client 0.4.2+ refuse to provision or link an unverified email.
+     */
+    private function markEmailVerified(User $user): void
+    {
+        User::whereKey($user->getKey())
+            ->whereNull('email_verified_at')
+            ->update(['email_verified_at' => now()]);
     }
 
     /**
