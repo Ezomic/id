@@ -8,9 +8,11 @@ use App\Models\QrLogin;
 use App\Models\SignInEvent;
 use App\Models\TrustedDevice;
 use App\Services\SchedulerHeartbeat;
+use Carbon\CarbonInterval;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Laravel\Passport\Passport;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -24,7 +26,12 @@ Schedule::call(fn () => app(SchedulerHeartbeat::class)->record())
     ->everyMinute()
     ->name('scheduler-heartbeat');
 
-Schedule::command('passport:purge')->daily();
+// Every revocation finds refresh tokens through their access token, so an
+// access token is kept until its refresh token has expired too. Purging it
+// sooner leaves a refresh token nothing can revoke.
+Schedule::command('passport:purge', [
+    '--hours' => (int) ceil(CarbonInterval::instance(Passport::refreshTokensExpireIn())->totalHours) + 24,
+])->daily();
 
 Schedule::command('model:prune', ['--model' => [
     SignInEvent::class,

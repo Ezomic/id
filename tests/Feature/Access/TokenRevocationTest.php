@@ -3,6 +3,8 @@
 use App\Models\Application;
 use App\Models\Group;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
@@ -62,6 +64,59 @@ function grantedToken(User $user, string $slug = 'zero'): array
 
     return [$application, $token, $client];
 }
+
+function runScheduledPurge(): void
+{
+    $event = collect(app(Schedule::class)->events())
+        ->first(fn ($event) => str_contains($event->command ?? '', 'passport:purge'));
+
+    Artisan::call(Str::after((string) $event->command, "'artisan' "));
+}
+
+it('can still revoke a refresh token after the daily purge has run', function (int $days) {
+    $admin = User::factory()->admin()->create();
+    $user = User::factory()->create();
+    grantedToken($user);
+
+    $this->travel($days)->days();
+    runScheduledPurge();
+
+    expect(RefreshToken::where('revoked', false)->count())->toBe(1);
+
+    $this->actingAs($admin)
+        ->put(route('admin.users.access.update', $user), ['applications' => []])
+        ->assertRedirect();
+
+    expect(RefreshToken::count())->toBe(0);
+})->with([10, 29]);
+
+it('deletes the refresh tokens an earlier purge left without an access token', function () {
+    grantedToken(User::factory()->create());
+    grantedToken(User::factory()->create(), 'billr');
+    $orphaned = Token::query()->first();
+    $orphaned->delete();
+
+    $migration = require database_path('migrations/2026_12_05_000100_delete_orphaned_refresh_tokens.php');
+    $migration->up();
+
+    expect(RefreshToken::count())->toBe(1)
+        ->and(RefreshToken::where('access_token_id', $orphaned->id)->exists())->toBeFalse();
+});
+
+it('keeps the access token until its refresh token has expired, then purges both', function () {
+    grantedToken(User::factory()->create());
+
+    $this->travel(30)->days();
+    runScheduledPurge();
+
+    expect(Token::count())->toBe(1);
+
+    $this->travel(32)->days();
+    runScheduledPurge();
+
+    expect(Token::count())->toBe(0)
+        ->and(RefreshToken::count())->toBe(0);
+});
 
 it('destroys access and refresh tokens when an admin revokes access', function () {
     $admin = User::factory()->admin()->create();
