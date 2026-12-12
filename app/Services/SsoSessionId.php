@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 /**
@@ -46,6 +48,53 @@ final class SsoSessionId
         }
 
         return $this->fromBrowser($request, $user);
+    }
+
+    /**
+     * A session remember-me restores starts out without the id, so revoking it
+     * from Settings would not know which apps it reached. Copying the browser's
+     * id in at sign-in closes that gap without minting one.
+     */
+    public function adopt(Request $request, User $user): void
+    {
+        $id = $this->existing($request, $user);
+
+        if ($id !== null) {
+            $request->session()->put(self::KEY, $id);
+        }
+    }
+
+    /**
+     * Read from a stored `sessions` row, which belongs to another browser and
+     * so cannot be reached through the current request.
+     */
+    public function fromStoredPayload(string $payload): ?string
+    {
+        $data = base64_decode($payload, true);
+
+        if ($data === false) {
+            return null;
+        }
+
+        try {
+            if (Config::boolean('session.encrypt')) {
+                $data = Crypt::decrypt($data);
+            }
+        } catch (DecryptException) {
+            return null;
+        }
+
+        if (! is_string($data)) {
+            return null;
+        }
+
+        $attributes = Config::string('session.serialization', 'php') === 'json'
+            ? json_decode($data, true)
+            : @unserialize($data, ['allowed_classes' => false]);
+
+        $id = is_array($attributes) ? ($attributes[self::KEY] ?? null) : null;
+
+        return is_string($id) && $id !== '' ? $id : null;
     }
 
     public function forget(): void
