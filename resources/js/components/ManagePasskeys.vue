@@ -1,20 +1,24 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { KeyRound } from '@lucide/vue';
 import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegistrationController';
 import Heading from '@/components/Heading.vue';
 import PasskeyItem from '@/components/PasskeyItem.vue';
 import PasskeyRegister from '@/components/PasskeyRegister.vue';
+import { Button } from '@/components/ui/button';
 import type { Passkey } from '@/types/auth';
+import { confirm as confirmForPasskey } from '@/routes/security/passkeys';
 
 export type Props = {
     canManagePasskeys?: boolean;
     passkeys?: Passkey[];
+    passkeyNeedsConfirmation?: boolean;
 };
 
 withDefaults(defineProps<Props>(), {
     canManagePasskeys: false,
     passkeys: () => [],
+    passkeyNeedsConfirmation: false,
 });
 
 const handleDelete = (id: number, onError: () => void) => {
@@ -60,6 +64,19 @@ const handleRegisterSuccess = () => {
             </div>
         </div>
 
-        <PasskeyRegister @success="handleRegisterSuccess" />
+        <!-- Fortify refuses to register a passkey on a session that has not
+             been confirmed recently, so the button confirms first and comes
+             back here, instead of failing halfway through the ceremony. -->
+        <div v-if="passkeyNeedsConfirmation" class="space-y-2">
+            <Button variant="outline" as-child>
+                <Link :href="confirmForPasskey()">Add passkey</Link>
+            </Button>
+            <p class="text-sm text-muted-foreground">
+                You'll confirm it is you first{{
+                    passkeys.length ? '' : ', with one of your recovery codes'
+                }}.
+            </p>
+        </div>
+        <PasskeyRegister v-else @success="handleRegisterSuccess" />
     </div>
 </template>

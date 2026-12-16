@@ -23,6 +23,7 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('settings/profile/email', [EmailChangeController::class, 'cancel'])->name('profile.email.cancel');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])->name('security.edit');
+    Route::get('settings/security/passkeys/confirm', [SecurityController::class, 'confirmForPasskey'])->middleware('reauth')->name('security.passkeys.confirm');
     Route::delete('settings/security/passkey-prompt', [SecurityController::class, 'dismissPasskeyPrompt'])->name('security.passkey-prompt.dismiss');
     Route::post('settings/recovery-codes', [RecoveryCodeController::class, 'regenerate'])->middleware('reauth')->name('recovery-codes.regenerate');
     Route::delete('settings/recovery-codes', [RecoveryCodeController::class, 'acknowledge'])->name('recovery-codes.acknowledge');

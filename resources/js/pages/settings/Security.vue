@@ -33,6 +33,7 @@ defineOptions({
         <ManagePasskeys
             :canManagePasskeys="props.canManagePasskeys"
             :passkeys="props.passkeys"
+            :passkeyNeedsConfirmation="props.passkeyNeedsConfirmation"
         />
 
         <ManageRecoveryCodes

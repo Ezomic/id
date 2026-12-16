@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Actions\Access\ConnectedApplications;
 use App\Concerns\InteractsWithCurrentUser;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\RequireRecentAuthentication;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,15 @@ class SecurityController extends Controller
     }
 
     /**
+     * Only reached through the reauth middleware, so arriving here means the
+     * session is freshly confirmed and Fortify will now accept a passkey.
+     */
+    public function confirmForPasskey(): RedirectResponse
+    {
+        return redirect()->route('security.edit');
+    }
+
+    /**
      * Show the user's security settings page.
      */
     public function edit(Request $request, ConnectedApplications $connectedApplications): Response
@@ -40,6 +50,10 @@ class SecurityController extends Controller
             'recoveryCodesUnsaved' => $this->currentUser($request)->hasUnacknowledgedRecoveryCodes(),
             'unusedRecoveryCodes' => $this->currentUser($request)->recoveryCodes()->whereNull('used_at')->count(),
             'canManagePasskeys' => Features::canManagePasskeys(),
+            // Fortify puts passkey registration behind RequirePassword, which
+            // clears at every sign-in. Unconfirmed, the ceremony would fail
+            // with a 423, so the page sends the user to confirm first.
+            'passkeyNeedsConfirmation' => ! RequireRecentAuthentication::recentlyConfirmed($request),
             'passkeys' => Features::canManagePasskeys()
                 ? $this->currentUser($request)
                     ->passkeys()
