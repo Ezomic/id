@@ -36,7 +36,7 @@ class RequireRecentAuthentication
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($this->recentlyConfirmed($request)) {
+        if (self::recentlyConfirmed($request)) {
             return $next($request);
         }
 
@@ -95,7 +95,12 @@ class RequireRecentAuthentication
         return true;
     }
 
-    private function recentlyConfirmed(Request $request): bool
+    /**
+     * Also read by the security page, which needs to know before the user
+     * starts adding a passkey whether Fortify's RequirePassword (the same
+     * session key, the same 15 minutes) will refuse the ceremony.
+     */
+    public static function recentlyConfirmed(Request $request): bool
     {
         $confirmedAt = $request->session()->get('auth.password_confirmed_at');
 

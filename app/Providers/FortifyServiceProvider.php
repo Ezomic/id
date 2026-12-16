@@ -32,6 +32,12 @@ class FortifyServiceProvider extends ServiceProvider
             'qrLoginEnabled' => app(QrLoginPolicy::class)->enabled(),
         ]));
 
+        // Fortify sends an unconfirmed non-JSON request here, and with no
+        // passwords there is no page of its own to show: it answered 500.
+        // The app's own step-up page confirms with a passkey or a recovery
+        // code and sets the same session key RequirePassword reads.
+        Fortify::confirmPasswordView(fn () => redirect()->route('reauthenticate.show'));
+
         $this->configureRateLimiting();
     }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, Link } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { confirm } from '@/routes/reauthenticate';
+import { edit as securitySettings } from '@/routes/security';
 
 const props = defineProps<{
     hasPasskeys: boolean;
@@ -29,6 +30,21 @@ defineOptions({
             You are already signed in, but this action is one that changes
             access, so it needs a fresh check. You won't be asked again for
             {{ props.windowMinutes }} minutes.
+        </p>
+
+        <p
+            v-if="!props.hasPasskeys"
+            class="rounded-md border border-border bg-muted/50 p-3 text-sm text-muted-foreground"
+        >
+            You have no passkey yet, so a recovery code is the only way to
+            confirm this time. After that,
+            <Link
+                :href="securitySettings()"
+                class="font-medium text-foreground underline underline-offset-4"
+            >
+                add a passkey in Security settings</Link
+            >
+            and next time this is a single tap.
         </p>
 
         <PasskeyVerify
@@ -60,8 +76,7 @@ defineOptions({
                 />
                 <InputError :message="errors.code" />
                 <p class="text-sm text-muted-foreground">
-                    Uses up one of your recovery codes. A passkey is the better
-                    way to do this if you have one.
+                    Uses up one of your recovery codes.
                 </p>
             </div>
 
