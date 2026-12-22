@@ -47,7 +47,7 @@ class LoginCodeController extends Controller
         $user = User::where('email', $email)->first();
 
         if ($user && $verifyLoginCode->handle($user, $request->string('code')->toString())) {
-            Auth::login($user, remember: true);
+            Auth::login($user, remember: $request->boolean('remember'));
             $request->session()->regenerate();
 
             // A full page visit, not a redirect the form's XHR would follow: when

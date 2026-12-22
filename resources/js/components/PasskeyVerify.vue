@@ -18,19 +18,24 @@ type Props = {
     separator?: string;
     /** Conditional mediation belongs on sign-in, not on a re-auth prompt. */
     autofill?: boolean;
+    /** Keep the browser signed in. Means nothing to a re-auth prompt. */
+    remember?: boolean;
 };
 
 const props = defineProps<Props>();
 
+const optionsUrl = props.routes?.options.url ?? '/passkeys/login/options';
+const submitUrl = props.routes?.submit.url ?? '/passkeys/login';
+
 const { verify, isLoading, error, isSupported } = usePasskeyVerify({
-    ...(props.routes
-        ? {
-              routes: {
-                  options: props.routes.options.url,
-                  submit: props.routes.submit.url,
-              },
-          }
-        : {}),
+    routes: {
+        options: optionsUrl,
+        // The client posts the credential and nothing else, so the choice goes
+        // in the URL. A getter, because it is read at the click.
+        get submit() {
+            return props.remember ? `${submitUrl}?remember=1` : submitUrl;
+        },
+    },
     // A full page load, not an Inertia visit: after a sign-in that began at an
     // app the redirect is /oauth/authorize, which sends the browser on to that
     // app's origin, and an XHR cannot follow it there.
@@ -42,8 +47,9 @@ const { verify, isLoading, error, isSupported } = usePasskeyVerify({
 // Progressive enhancement alongside the button above, not a replacement for it.
 if (props.autofill !== false) {
     usePasskeyAutofill({
-        optionsUrl: props.routes?.options.url ?? '/passkeys/login/options',
-        submitUrl: props.routes?.submit.url ?? '/passkeys/login',
+        optionsUrl,
+        submitUrl,
+        remember: () => props.remember,
         onSuccess: (redirect) => window.location.assign(redirect),
     });
 }

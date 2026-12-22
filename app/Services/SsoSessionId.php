@@ -20,8 +20,12 @@ use Illuminate\Support\Str;
  * The session alone does not hold it long enough. A remembered browser outlives
  * its 120-minute session, and the session remember-me restores it into starts
  * out empty, so the apps signed in to before would drop out of the next
- * sign-out. The browser keeps it in a cookie as well, for as long as it stays
- * remembered, and a session that has none picks it up from there.
+ * sign-out. The browser keeps it in a cookie as well, for the remember-me
+ * lifetime, and a session that has none picks it up from there.
+ *
+ * A browser that is not remembered keeps the cookie just as long: its apps can
+ * stay signed in after its session at ID ends, and signing in and out again
+ * still has to reach them. The cookie signs nobody in.
  */
 final class SsoSessionId
 {

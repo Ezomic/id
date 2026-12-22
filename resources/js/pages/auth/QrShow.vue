@@ -3,6 +3,7 @@ import { Form, Head, Link, router } from '@inertiajs/vue3';
 import { TriangleAlert } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import KeepSignedIn from '@/components/KeepSignedIn.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -44,13 +45,14 @@ defineOptions({
 const chosen = ref<number | null>(null);
 const waitingText = ref('');
 const signingIn = ref(false);
+const remember = ref(false);
 
 const polling = useQrPolling(async (payload: QrStatusPayload) => {
     if (payload.status === 'approved') {
         polling.stop();
         signingIn.value = true;
 
-        const failure = await redeemQrLogin();
+        const failure = await redeemQrLogin(remember.value);
 
         if (failure) {
             signingIn.value = false;
@@ -260,6 +262,7 @@ function submitApproval(): void {
                     your account, stop here.
                 </p>
             </div>
+            <KeepSignedIn v-model="remember" />
             <Form
                 v-if="credential"
                 v-bind="claim.form(credential)"
@@ -299,9 +302,12 @@ function submitApproval(): void {
             >
                 {{ waitingText }}
             </p>
-            <p v-else class="text-center text-sm text-muted-foreground">
-                Waiting for approval...
-            </p>
+            <template v-else>
+                <p class="text-center text-sm text-muted-foreground">
+                    Waiting for approval...
+                </p>
+                <KeepSignedIn v-model="remember" />
+            </template>
             <Button v-if="waitingText" as-child variant="outline">
                 <Link :href="login()">Back to sign in</Link>
             </Button>

@@ -14,11 +14,11 @@ use Illuminate\Support\Str;
 final class ForgetRememberedBrowsers
 {
     /**
-     * Deleting a sessions row only ends the session: every sign-in also sets a
-     * remember-me cookie, and on the browser's next visit that cookie quietly
-     * starts a new one. Laravel keeps a single remember token per user, so
-     * cycling it is the only way to end a remembered browser, and it ends all
-     * of them at once.
+     * Deleting a sessions row only ends the session: a browser that is kept
+     * signed in also holds a remember-me cookie, and on its next visit that
+     * cookie quietly starts a new one. Laravel keeps a single remember token per
+     * user, so cycling it is the only way to end a remembered browser, and it
+     * ends all of them at once.
      *
      * @param  Request|null  $except  The browser a user is acting from while
      *                                signing out their others. It is given a
@@ -41,6 +41,7 @@ final class ForgetRememberedBrowsers
         $name = $guard->getRecallerName();
 
         // A browser that signed in without remember-me is not upgraded to it.
+        // DropLeftoverRememberCookie sees to it that such a browser has none.
         if (! $request->cookies->has($name)) {
             return;
         }
