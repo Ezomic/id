@@ -38,7 +38,9 @@ class InvitationController extends Controller
             'email_verified_at' => $user->email_verified_at ?? CarbonImmutable::now(),
         ])->save();
 
-        Auth::login($user, remember: true);
+        // The link signs in without a page to ask on, so the browser is not
+        // kept signed in: whoever opens it may be on a shared computer.
+        Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()->route('dashboard');

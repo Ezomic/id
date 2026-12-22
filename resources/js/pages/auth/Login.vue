@@ -2,6 +2,7 @@
 import { Form, Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import KeepSignedIn from '@/components/KeepSignedIn.vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import QrLoginPanel from '@/components/QrLoginPanel.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -30,6 +31,9 @@ const props = defineProps<{
 }>();
 
 const usingRecovery = ref(props.recoveryMode ?? false);
+
+// One choice for every way in on this page.
+const remember = ref(false);
 </script>
 
 <template>
@@ -42,12 +46,16 @@ const usingRecovery = ref(props.recoveryMode ?? false);
         {{ status }}
     </div>
 
+    <KeepSignedIn v-model="remember" />
+
     <template v-if="usingRecovery">
         <Form
             v-bind="recoveryCode.form()"
             v-slot="{ errors, processing }"
             class="flex flex-col gap-6"
         >
+            <input type="hidden" name="remember" :value="remember ? 1 : 0" />
+
             <div class="grid gap-2">
                 <Label for="recovery-email">Email address</Label>
                 <Input
@@ -97,7 +105,7 @@ const usingRecovery = ref(props.recoveryMode ?? false);
     </template>
 
     <template v-else>
-        <PasskeyVerify />
+        <PasskeyVerify :remember="remember" />
 
         <Form
             v-if="!codeSent"
@@ -133,6 +141,7 @@ const usingRecovery = ref(props.recoveryMode ?? false);
             class="flex flex-col gap-6"
         >
             <input type="hidden" name="email" :value="email" />
+            <input type="hidden" name="remember" :value="remember ? 1 : 0" />
 
             <div class="grid gap-2">
                 <Label for="code">Login code</Label>
@@ -176,7 +185,7 @@ const usingRecovery = ref(props.recoveryMode ?? false);
                 </p>
             </div>
 
-            <QrLoginPanel />
+            <QrLoginPanel :remember="remember" />
 
             <Form
                 v-bind="qrCode.form()"

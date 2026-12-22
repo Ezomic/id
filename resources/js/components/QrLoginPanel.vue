@@ -11,6 +11,10 @@ import {
 import { create } from '@/routes/qr';
 import type { QrIssued, QrFailure, QrStatusPayload } from '@/types/qr';
 
+const props = defineProps<{
+    remember: boolean;
+}>();
+
 type PanelState = 'loading' | 'ready' | 'signing-in' | 'ended';
 
 const state = ref<PanelState>('loading');
@@ -26,7 +30,7 @@ const polling = useQrPolling(async (payload: QrStatusPayload) => {
         polling.stop();
         state.value = 'signing-in';
 
-        const failure = await redeemQrLogin();
+        const failure = await redeemQrLogin(props.remember);
 
         if (failure) {
             finish(failure);

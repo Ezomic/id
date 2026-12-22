@@ -5,6 +5,10 @@ import type { QrFailure, QrStatusPayload } from '@/types/qr';
 const POLL_MS = 2000;
 const THROTTLED_MS = 10000;
 
+// A request lives two minutes. Each poll counts as activity, so one that went
+// on past that would keep an idle session from ever ending.
+const GIVE_UP_MS = 150000;
+
 function xsrfToken(): string {
     const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
 
@@ -40,9 +44,17 @@ export async function qrRequest<T>(
 export function useQrPolling(onPayload: (payload: QrStatusPayload) => void) {
     const running = ref(false);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let startedAt = 0;
 
     async function tick(): Promise<void> {
         if (!running.value) {
+            return;
+        }
+
+        if (Date.now() - startedAt > GIVE_UP_MS) {
+            stop();
+            onPayload({ status: 'expired', claimed: false, expires_in: 0 });
+
             return;
         }
 
@@ -71,6 +83,7 @@ export function useQrPolling(onPayload: (payload: QrStatusPayload) => void) {
     function start(): void {
         stop();
         running.value = true;
+        startedAt = Date.now();
         timer = setTimeout(tick, POLL_MS);
     }
 
@@ -89,8 +102,12 @@ export function useQrPolling(onPayload: (payload: QrStatusPayload) => void) {
  * browser that started it. A full page visit follows, not a script redirect,
  * because a sign-in that began at an app ends at /oauth/authorize.
  */
-export async function redeemQrLogin(): Promise<string | null> {
-    const result = await qrRequest<{ redirect?: string }>(redeem.url());
+export async function redeemQrLogin(remember: boolean): Promise<string | null> {
+    const result = await qrRequest<{ redirect?: string }>(
+        redeem.url(),
+        'POST',
+        { remember },
+    );
 
     if (result.ok && result.data.redirect) {
         window.location.assign(result.data.redirect);

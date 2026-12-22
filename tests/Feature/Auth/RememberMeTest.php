@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Admin\InviteUser;
 use App\Actions\Auth\GenerateRecoveryCodes;
 use App\Models\SignInEvent;
 use App\Models\User;
@@ -67,7 +66,7 @@ function rememberedSignIn(User $user): string
     ])->save();
 
     return rememberCookieFrom(
-        test()->post(route('login.code.verify'), ['email' => $user->email, 'code' => '123456']),
+        test()->post(route('login.code.verify'), ['email' => $user->email, 'code' => '123456', 'remember' => '1']),
     );
 }
 
@@ -95,20 +94,10 @@ it('restores the session from the remember cookie after a recovery code sign-in'
     $codes = app(GenerateRecoveryCodes::class)->handle($user);
 
     $cookie = rememberCookieFrom(
-        $this->post(route('login.recovery-code'), ['email' => $user->email, 'code' => $codes[0]]),
+        $this->post(route('login.recovery-code'), ['email' => $user->email, 'code' => $codes[0], 'remember' => '1']),
     );
 
     expectRestored($user, returnWithCookie($cookie));
-});
-
-it('restores the session from the remember cookie after accepting an invitation', function () {
-    Notification::fake();
-    $invitee = User::factory()->create();
-    $token = app(InviteUser::class)->handle($invitee, User::factory()->admin()->create());
-
-    $cookie = rememberCookieFrom($this->get(route('invitations.accept', ['token' => $token])));
-
-    expectRestored($invitee, returnWithCookie($cookie));
 });
 
 it('honours a cookie hashed from the null password', function () {
@@ -259,7 +248,7 @@ it('marks the session and remember-me cookies secure even on a plain http reques
     ])->save();
 
     $url = preg_replace('#^https://#', 'http://', route('login.code.verify'));
-    $response = test()->post((string) $url, ['email' => $user->email, 'code' => '123456']);
+    $response = test()->post((string) $url, ['email' => $user->email, 'code' => '123456', 'remember' => '1']);
 
     expect($response->getCookie(recallerName())?->isSecure())->toBeTrue()
         ->and($response->getCookie(config('session.cookie'))?->isSecure())->toBeTrue();

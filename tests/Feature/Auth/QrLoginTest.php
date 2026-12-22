@@ -159,19 +159,6 @@ it('signs the PC in once the phone approves, as a normal session and not a trust
         ->and($event->device_fingerprint)->toBe((new DeviceFingerprint)->forUserAgent(QR_PC_AGENT));
 });
 
-it('hands the signed-in PC a remember cookie like every other way in', function () {
-    $user = User::factory()->create();
-    [$data, $pc] = qrPcStarts();
-
-    qrBrowser($user);
-    $this->post(route('qr.approve', $data['short_code']), ['number' => $data['number']]);
-
-    qrBrowser(session: $pc);
-    $response = $this->postJson(route('qr.redeem'))->assertOk();
-
-    expect(collect($response->headers->getCookies())->map(fn ($cookie) => $cookie->getName())->implode(','))->toContain('remember_web_');
-});
-
 it('can still sign out afterwards, here and everywhere', function () {
     $user = User::factory()->create();
     [$data, $pc] = qrPcStarts();

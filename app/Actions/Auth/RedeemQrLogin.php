@@ -47,9 +47,10 @@ class RedeemQrLogin
         $this->policy->forgetAll($session);
 
         // Logging in migrates the session id, which is what defeats fixation.
-        // Remembered like every other way in, and no TrustedDevice row:
-        // signing in this way does not vouch for the device.
-        Auth::login($user, remember: true);
+        // Whether to keep this browser signed in is asked on its own screen, not
+        // on the phone that approves it. No TrustedDevice row either: signing in
+        // this way does not vouch for the device.
+        Auth::login($user, remember: $request->boolean('remember'));
 
         return $user;
     }

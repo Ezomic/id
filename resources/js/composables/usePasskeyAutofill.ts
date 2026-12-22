@@ -7,6 +7,8 @@ import { onBeforeUnmount, onMounted } from 'vue';
 type Options = {
     optionsUrl: string;
     submitUrl: string;
+    /** Read when the passkey is picked, long after the page has loaded. */
+    remember: () => boolean;
     onSuccess: (redirect: string) => void;
 };
 
@@ -17,7 +19,7 @@ type Options = {
  *
  * `@laravel/passkeys` does not expose a mediation option, so this drives
  * `@simplewebauthn/browser` directly. The wire contract is copied from that
- * package: GET options, then POST `{ credential }` to the submit route.
+ * package: GET options, then POST `{ credential, remember }` to the submit route.
  *
  * Deliberately additive and silent on failure. The button path is untouched, so
  * the worst case here is that autofill does not appear, never that sign-in
@@ -27,6 +29,7 @@ type Options = {
 export function usePasskeyAutofill({
     optionsUrl,
     submitUrl,
+    remember,
     onSuccess,
 }: Options) {
     const controller = new AbortController();
@@ -72,7 +75,7 @@ export function usePasskeyAutofill({
                 'X-XSRF-TOKEN': csrfToken(),
             },
             credentials: 'same-origin',
-            body: JSON.stringify({ credential }),
+            body: JSON.stringify({ credential, remember: remember() }),
         });
 
         if (!submitResponse.ok) {

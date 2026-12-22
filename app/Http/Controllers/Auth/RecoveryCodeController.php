@@ -37,7 +37,7 @@ class RecoveryCodeController extends Controller
         if ($user !== null && $redeem->handle($user, $request->string('code')->toString())) {
             RateLimiter::clear($this->throttleKey($user));
 
-            Auth::login($user, remember: true);
+            Auth::login($user, remember: $request->boolean('remember'));
             $request->session()->regenerate();
 
             // A full page visit for the same reason as LoginCodeController::verify.
