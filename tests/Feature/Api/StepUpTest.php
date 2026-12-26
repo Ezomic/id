@@ -89,9 +89,21 @@ function claimsOf(string $idToken): DataSet
     return (new Parser(new JoseEncoder))->parse($idToken)->claims();
 }
 
+/**
+ * A user granted every registered application, so the access check passes and
+ * the step-up is what each test sees.
+ */
+function stepUpUser(): User
+{
+    $user = User::factory()->create();
+    $user->applications()->sync(Application::pluck('id'));
+
+    return $user;
+}
+
 function confirmedUser(?User $user = null, ?int $at = null): User
 {
-    $user ??= User::factory()->create();
+    $user ??= stepUpUser();
     test()->actingAs($user)->withSession(['auth.password_confirmed_at' => $at ?? Date::now()->unix()]);
 
     return $user;
@@ -101,7 +113,7 @@ it('issues a code and an auth_time claim when the confirmation is within max_age
     [$application, $client] = stepUpApp();
     $at = Date::now()->unix() - 20;
     $user = confirmedUser(at: $at);
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $request = stepUpRequest($client, ['max_age' => 60]);
     $response = $this->get($request['url'])->assertRedirectContains('https://zero.test/auth/sso/callback');
@@ -130,7 +142,7 @@ it('sends a stale confirmation to re-authenticate and remembers the authorize re
 
 it('sends a session that never re-authenticated to re-authenticate', function () {
     [, $client] = stepUpApp();
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(stepUpUser());
 
     $this->get(stepUpRequest($client, ['max_age' => 300])['url'])
         ->assertRedirect(route('reauthenticate.show'));
@@ -147,7 +159,7 @@ it('treats a confirmation dated in the future as stale', function () {
 it('completes the whole step-up through a recovery code without ending the ID session', function () {
     [$application, $client] = stepUpApp();
     $user = User::factory()->create();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
     $codes = app(GenerateRecoveryCodes::class)->handle($user);
     $this->actingAs($user);
 
@@ -185,7 +197,7 @@ it('does not log the user out of ID when a step-up is requested', function () {
 it('does not accept a replayed auth_time on a later authorize request', function () {
     [$application, $client] = stepUpApp();
     $user = confirmedUser(at: Date::now()->unix());
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $first = stepUpRequest($client, ['max_age' => 60]);
     $code = locationQuery($this->get($first['url']))['code'];
@@ -200,7 +212,7 @@ it('does not accept a replayed auth_time on a later authorize request', function
 it('rejects the same code a second time so its auth_time cannot be replayed', function () {
     [$application, $client] = stepUpApp();
     $user = confirmedUser();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $request = stepUpRequest($client, ['max_age' => 60]);
     $code = locationQuery($this->get($request['url']))['code'];
@@ -219,7 +231,7 @@ it('rejects the same code a second time so its auth_time cannot be replayed', fu
 it('carries no auth_time into a request that did not ask for one', function () {
     [$application, $client] = stepUpApp();
     $user = confirmedUser();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $stepUp = stepUpRequest($client, ['max_age' => 60]);
     stepUpExchange($client, locationQuery($this->get($stepUp['url']))['code'], $stepUp['verifier']);
@@ -233,7 +245,7 @@ it('carries no auth_time into a request that did not ask for one', function () {
 it('leaves a request without max_age exactly as it was', function () {
     [$application, $client] = stepUpApp();
     $user = User::factory()->create();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
     $this->actingAs($user);
 
     $request = stepUpRequest($client);
@@ -245,7 +257,7 @@ it('leaves a request without max_age exactly as it was', function () {
 it('does not put auth_time in the id token of a refresh', function () {
     [$application, $client] = stepUpApp();
     $user = confirmedUser();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $request = stepUpRequest($client, ['max_age' => 60]);
     $token = stepUpExchange($client, locationQuery($this->get($request['url']))['code'], $request['verifier']);
@@ -265,8 +277,8 @@ it('does not let a user who signs in on the same session inherit the previous co
     [$application, $client] = stepUpApp();
     $alice = User::factory()->create();
     $bob = User::factory()->create();
-    $alice->applications()->attach($application);
-    $bob->applications()->attach($application);
+    $alice->applications()->syncWithoutDetaching([$application->id]);
+    $bob->applications()->syncWithoutDetaching([$application->id]);
 
     $this->actingAs($alice)->withSession(['auth.password_confirmed_at' => Date::now()->unix()]);
     $request = stepUpRequest($client, ['max_age' => 60]);
@@ -283,7 +295,7 @@ it('does not let a user who signs in on the same session inherit the previous co
 it('checks the application scope allowlist before it asks for a step-up', function () {
     [$application, $client] = stepUpApp();
     $application->forceFill(['allowed_scopes' => ['identity']])->save();
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(stepUpUser());
 
     $this->get(stepUpRequest($client, ['max_age' => 60], 'openid estate')['url'])->assertForbidden();
 });
@@ -291,7 +303,7 @@ it('checks the application scope allowlist before it asks for a step-up', functi
 it('only answers an invalid step-up request to a redirect uri the client registered', function () {
     [, $client] = stepUpApp();
     [, $other] = stepUpApp('billr', 'https://billr.test/auth/sso/callback');
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(stepUpUser());
 
     $request = stepUpRequest($client, ['max_age' => 'abc', 'redirect_uri' => $other->redirect_uris[0]]);
 
@@ -307,7 +319,7 @@ it('only answers an invalid step-up request to a redirect uri the client registe
 
 it('refuses a step-up for a client that has been revoked', function () {
     [, $client] = stepUpApp();
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(stepUpUser());
     $client->forceFill(['revoked' => true])->save();
 
     $this->get(stepUpRequest($client, ['max_age' => 'abc'])['url'])
@@ -347,7 +359,7 @@ it('rejects max_age values that are not a plain positive integer in range', func
 it('reads a padded max_age after the framework has trimmed it', function () {
     [$application, $client] = stepUpApp();
     $user = confirmedUser();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $this->get(stepUpRequest($client, ['max_age' => ' 60 '])['url'])->assertRedirectContains('code=');
 });
@@ -355,7 +367,7 @@ it('reads a padded max_age after the framework has trimmed it', function () {
 it('accepts the lowest and highest max_age', function (int $value) {
     [$application, $client] = stepUpApp();
     $user = confirmedUser();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $this->get(stepUpRequest($client, ['max_age' => $value])['url'])
         ->assertRedirectContains('code=');
@@ -394,7 +406,7 @@ it('answers prompt=none with login_required when the confirmation is stale', fun
 it('answers prompt=none with a code when the confirmation is fresh', function () {
     [$application, $client] = stepUpApp();
     $user = confirmedUser();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $this->get(stepUpRequest($client, ['max_age' => 60, 'prompt' => 'none'])['url'])
         ->assertRedirectContains('code=');
@@ -412,7 +424,7 @@ it('treats none combined with other prompt values as none', function () {
 it('never issues a code from prompt=login plus max_age without a fresh credential', function () {
     [$application, $client] = stepUpApp();
     $user = confirmedUser();
-    $user->applications()->attach($application);
+    $user->applications()->syncWithoutDetaching([$application->id]);
 
     $response = $this->get(stepUpRequest($client, ['max_age' => 60, 'prompt' => 'login'])['url']);
 

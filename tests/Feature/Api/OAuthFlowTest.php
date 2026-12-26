@@ -71,15 +71,17 @@ it('runs the full authorization_code + PKCE flow and returns userinfo', function
         ]);
 });
 
-it('denies userinfo when the user lacks access to the requesting app', function () {
-    [$client] = registerClient();
+it('denies userinfo when the user lost access to the requesting app after signing in', function () {
+    [$client, $application] = registerClient();
 
     $user = User::factory()->create();
+    $user->applications()->attach($application);
 
     $verifier = Str::random(64);
     $challenge = strtr(rtrim(base64_encode(hash('sha256', $verifier, true)), '='), '+/', '-_');
 
     $code = authorizationCode($user, $client->getKey(), $challenge);
+    $user->applications()->detach($application);
 
     $token = $this->post('/oauth/token', [
         'grant_type' => 'authorization_code',

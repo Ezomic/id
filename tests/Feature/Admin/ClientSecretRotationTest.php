@@ -203,7 +203,7 @@ it('blocks the authorize endpoint once an application is deactivated', function 
         'redirect_uri' => $client->redirect_uris[0],
         'response_type' => 'code',
         'scope' => '',
-    ]))->assertStatus(401);
+    ]))->assertForbidden();
 });
 
 it('revokes live tokens when an application is deactivated, and audits it', function () {
